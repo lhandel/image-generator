@@ -1,0 +1,556 @@
+import {
+  Canvas,
+  CanvasGradient,
+  CanvasPattern,
+  CanvasRenderingContext2D,
+  CanvasTextBaseline,
+  createCanvas,
+  registerFont,
+  loadImage,
+  Image,
+} from "canvas";
+import fs from "fs";
+import path from "path";
+import { BaseDrawer } from "./lib/drawer";
+import { Text, TextArgs } from "./lib/Text";
+import { Box } from "./lib/Box";
+import { getLabel } from "./labels/test/test";
+console.log("test");
+
+const fontsPath = path.resolve(
+  __dirname,
+  "./assets/fonts/OldStandardTT-Regular.ttf"
+);
+
+const GreatVibesPath = path.resolve(
+  __dirname,
+  "./assets/fonts/GreatVibes-Regular.ttf"
+);
+
+registerFont(GreatVibesPath, {
+  family: "GreatVibes",
+});
+registerFont(fontsPath, {
+  family: "MyCustomFont",
+});
+
+type BoxArgs = {
+  backgroundImage?: Image;
+  top?: number;
+  left?: number;
+  right?: number;
+  bottom?: number;
+  radius?: number;
+  width: number;
+  height: number;
+  align?: "left" | "center" | "right";
+  vAlign?: "top" | "bottom" | "center";
+  background?: string | CanvasGradient | CanvasPattern;
+};
+
+const b = new Box({ width: 600, height: 400, background: "red" });
+const bluebox = b.addBox({
+  width: 150,
+  height: 50,
+  align: "center",
+  vAlign: "center",
+  background: "blue",
+});
+bluebox.addText("Hello World", {
+  font: "MyCustomFont",
+  fontSize: 20,
+  color: "white",
+  align: "right",
+  vAlign: "center",
+});
+
+// const canvas = createCanvas(600, 400);
+// const ctx = canvas.getContext("2d");
+// b.draw(ctx);
+
+// const out = fs.createWriteStream("./output2.png");
+// const stream = canvas.createPNGStream();
+// stream.pipe(out);
+// out.on("finish", () => {
+//   console.log("The PNG file was created.");
+// });
+
+class C {
+  ctx: CanvasRenderingContext2D;
+  canvas: Canvas;
+  width: number;
+  height: number;
+  constructor({ width = 100, height = 100, scale = 1 } = {}) {
+    this.canvas = createCanvas(width * scale, height * scale);
+    this.ctx = this.canvas.getContext("2d");
+    this.width = width;
+    this.height = height;
+    this.ctx.scale(scale, scale);
+
+    return this;
+  }
+
+  createPNGStream() {
+    const stream = this.canvas.createPNGStream();
+    return stream;
+  }
+
+  addFrame({
+    margin,
+    thickness,
+    color = "black",
+    radius,
+  }: {
+    color?: string;
+    margin: number;
+    radius?: number;
+    thickness: number;
+  }) {
+    this.ctx.save();
+    this.ctx.strokeStyle = color; // Border color
+    this.ctx.fillStyle = "transparent"; // Background color
+    this.ctx.lineWidth = thickness; // Border thickness
+    if (radius) {
+      this.strokeRoundedRect(
+        margin,
+        margin,
+        this.width - margin * 2,
+        this.height - margin * 2,
+        radius
+      );
+    } else {
+      this.ctx.strokeRect(
+        margin,
+        margin,
+        this.width - margin * 2,
+        this.height - margin * 2
+      );
+    }
+
+    this.ctx.restore();
+  }
+
+  addBox({
+    width,
+    height,
+    background = "transparent",
+    vAlign = "top",
+    align = "left",
+    radius,
+    top,
+    bottom,
+    backgroundImage,
+  }: {
+    backgroundImage?: Image;
+    top?: number;
+    bottom?: number;
+    radius?: number;
+    width: number;
+    height: number;
+    align?: "left" | "center" | "right";
+    vAlign?: "top" | "bottom" | "center";
+    background?: string | CanvasGradient | CanvasPattern;
+  }) {
+    this.ctx.save();
+
+    const yOffset = !!bottom ? 0 - bottom : 0 + (top ?? 0);
+
+    const y =
+      vAlign === "top"
+        ? 0
+        : vAlign === "bottom"
+        ? this.height - height
+        : this.height / 2 - height / 2;
+
+    const x =
+      align === "left"
+        ? 0
+        : align === "center"
+        ? this.width / 2 - width / 2
+        : this.width - width;
+
+    if (background) {
+      this.ctx.fillStyle = background;
+    }
+
+    if (radius) {
+      // Use roundRect (available in modern browsers)
+      this._drawRoundedRect(x, y + yOffset, width, height, radius);
+    } else {
+      this.ctx.fillRect(x, y + yOffset, width, height);
+    }
+    if (backgroundImage) {
+      this.ctx.drawImage(backgroundImage, x, y + yOffset, width, height);
+    }
+    this.ctx.restore();
+  }
+
+  private strokeRoundedRect(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) {
+    this.ctx.beginPath();
+    this.ctx.moveTo(x + r, y);
+    this.ctx.lineTo(x + w - r, y);
+    this.ctx.arcTo(x + w, y, x + w, y + r, r);
+    this.ctx.lineTo(x + w, y + h - r);
+    this.ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    this.ctx.lineTo(x + r, y + h);
+    this.ctx.arcTo(x, y + h, x, y + h - r, r);
+    this.ctx.lineTo(x, y + r);
+    this.ctx.arcTo(x, y, x + r, y, r);
+    this.ctx.closePath();
+    this.ctx.stroke(); // stroke instead of fill
+  }
+  private _drawRoundedRect(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) {
+    this.ctx.beginPath();
+    this.ctx.moveTo(x + r, y);
+    this.ctx.lineTo(x + w - r, y);
+    this.ctx.arcTo(x + w, y, x + w, y + r, r);
+    this.ctx.lineTo(x + w, y + h - r);
+    this.ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    this.ctx.lineTo(x + r, y + h);
+    this.ctx.arcTo(x, y + h, x, y + h - r, r);
+    this.ctx.lineTo(x, y + r);
+    this.ctx.arcTo(x, y, x + r, y, r);
+    this.ctx.closePath();
+    this.ctx.fill();
+  }
+
+  private degreesToRadians(degrees: number) {
+    return degrees * (Math.PI / 180);
+  }
+
+  addCurvedText(text: string) {
+    const radius = -400;
+    const centerX = this.width / 2;
+    const centerY = this.height / 2 + radius / 2;
+
+    this.ctx.font = "90px Arial";
+    this.ctx.fillStyle = "rgba(0, 0, 0, 0.5)"; // Semi-transparent black
+    this.ctx.textAlign = "center";
+    this.ctx.textBaseline = "middle";
+
+    // Measure width of each character
+    const letters = [...text].map((char) => ({
+      char,
+      width: this.ctx.measureText(char).width,
+    }));
+
+    const totalWidth = letters.reduce((sum, l) => sum + l.width, 0);
+    const totalArc = totalWidth / radius; // arc length = angle * radius
+
+    let currentAngle = -totalArc / 2;
+
+    for (let i = 0; i < letters.length; i++) {
+      const { char, width } = letters[i] ?? { char: " ", width: 0 };
+      const angle = currentAngle + width / 2 / radius;
+
+      this.ctx.save();
+
+      // Calculate arc position
+      const x = centerX + radius * Math.sin(angle);
+      const y = centerY - radius * Math.cos(angle);
+
+      this.ctx.translate(x, y);
+      this.ctx.rotate(angle);
+
+      this.ctx.fillText(char, 0, 0);
+      this.ctx.restore();
+
+      currentAngle += width / radius; // advance by arc length
+    }
+  }
+
+  addText(
+    text: string,
+    {
+      font = "Arial",
+      fontSize = 20,
+      color = "black",
+      align = "left",
+      vAlign,
+      bottom,
+      top,
+      rotate,
+      left,
+      right,
+    }: {
+      top?: number;
+      bottom?: number;
+      left?: number;
+      right?: number;
+      fontSize?: number;
+      font?: string;
+      color?: string;
+      rotate?: number;
+      vAlign?: "top" | "bottom" | "center";
+      align?: "left" | "center" | "right";
+    }
+  ) {
+    if (top && bottom) {
+      throw new Error("cannot provide top and bottom");
+    }
+
+    this.ctx.save();
+    this.ctx.font = `${fontSize}px ${font}`;
+    this.ctx.fillStyle = color;
+    this.ctx.textAlign = "center"; // Center horizontally
+
+    const textBaseline: CanvasTextBaseline =
+      vAlign === "top" ? "top" : vAlign === "bottom" ? "bottom" : "middle";
+    this.ctx.textBaseline = textBaseline; // Center vertically
+    const yOffset = !!bottom ? 0 - bottom : 0 + (top ?? 0);
+    const xOffset = !!right ? 0 - right : 0 + (left ?? 0);
+
+    const y =
+      vAlign === "top"
+        ? 0
+        : vAlign === "bottom"
+        ? this.height
+        : this.height / 2;
+
+    const x =
+      align === "center"
+        ? this.width / 2
+        : align === "right"
+        ? this.width - this.ctx.measureText(text).width / 2
+        : this.ctx.measureText(text).width / 2;
+    this.ctx.translate(x + xOffset, y + yOffset); // Move origin to (100, 100)
+    if (rotate) {
+      this.ctx.rotate(this.degreesToRadians(rotate)); // Rotate the context
+    }
+    this.ctx.fillText(text, 0, 0);
+
+    this.ctx.restore();
+    return this;
+  }
+}
+
+(async () => {
+  const f = await getLabel();
+
+  const canvas = createCanvas(f.width, f.height);
+  const ctx = canvas.getContext("2d");
+  f.draw(ctx);
+
+  const out = fs.createWriteStream("./famous.png");
+  const stream = canvas.createPNGStream();
+  stream.pipe(out);
+  out.on("finish", () => {
+    console.log("The PNG file was created.");
+  });
+})();
+(async () => {
+  const image = await loadImage(
+    path.resolve(__dirname, "./assets/images/flourish.png")
+  );
+  const c = new C({
+    width: 800,
+    height: 500,
+    scale: 5,
+  });
+  c.addBox({
+    width: 800,
+    height: 500,
+    radius: 14,
+    background: "rgb(250,130,0)",
+  });
+  //   c.ctx.drawImage(image, 0, 0, c.width, c.height);
+
+  c.addFrame({
+    margin: 15,
+    thickness: 5,
+    radius: 10,
+  });
+  c.addFrame({
+    margin: 30,
+    thickness: 2,
+    color: "black",
+    radius: 10,
+  });
+
+  c.addBox({
+    width: 350,
+    height: 50,
+    radius: 25,
+    top: 60,
+    background: "transparent",
+    vAlign: "top",
+    backgroundImage: image,
+    align: "center",
+  });
+
+  c.addText("Champange", {
+    top: 120,
+    font: "GreatVibes",
+    fontSize: 52,
+    color: "rgb(136, 81, 21)",
+    align: "center",
+    vAlign: "top",
+  });
+
+  c.addText("TOFTA", {
+    top: 0,
+    font: "MyCustomFont",
+    fontSize: 92,
+    color: "black",
+    align: "center",
+    vAlign: "center",
+  });
+
+  c.addText("BUBBEL", {
+    font: "MyCustomFont",
+    fontSize: 30,
+    color: "black",
+    align: "left",
+    vAlign: "center",
+    right: 0,
+    rotate: -90,
+  });
+
+  c.addText("1996", {
+    bottom: 50,
+    font: "GreatVibes",
+    fontSize: 30,
+    color: "black",
+    align: "center",
+    vAlign: "bottom",
+  });
+  c.addBox({
+    width: 100,
+    height: 1,
+    background: "black",
+    vAlign: "center",
+    align: "center",
+    top: 70,
+  });
+  //   c.addCurvedText("Ludwig & Amanda!");
+
+  const out = fs.createWriteStream("./output.png");
+  const stream = c.createPNGStream();
+  stream.pipe(out);
+  out.on("finish", () => {
+    console.log("The PNG file was created.");
+  });
+})();
+
+const labelWidth = 90;
+const labelHeight = 70;
+async () => {
+  const scaler = 10;
+  const width = labelWidth * scaler;
+  const height = labelHeight * scaler;
+  const scale = 1; // Scale factor for higher resolution
+
+  const canvas = createCanvas(width * scale, height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  function drawFrame(margin: number, thickness: number) {
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    ctx.moveTo(margin + 30, margin);
+    ctx.lineTo(width - margin - 30, margin);
+    ctx.quadraticCurveTo(width - margin, margin, width - margin, margin + 30);
+    ctx.lineTo(width - margin, height - margin - 30);
+    ctx.quadraticCurveTo(
+      width - margin,
+      height - margin,
+      width - margin - 30,
+      height - margin
+    );
+    ctx.lineTo(margin + 30, height - margin);
+    ctx.quadraticCurveTo(margin, height - margin, margin, height - margin - 30);
+    ctx.lineTo(margin, margin + 30);
+    ctx.quadraticCurveTo(margin, margin, margin + 30, margin);
+    ctx.stroke();
+  }
+
+  // Draw something (e.g., a red rectangle)
+  ctx.fillStyle = "red";
+  ctx.fillRect(100, 100, 200, 150);
+
+  ctx.fillStyle = "rgb(250,130,0)";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = "black"; // Border color
+  ctx.lineWidth = 5; // Border thickness
+  ctx.strokeRect(15, 15, width - 30, height - 30);
+
+  ctx.strokeStyle = "black"; // Border color
+  ctx.lineWidth = 2; // Border thickness
+  ctx.strokeRect(30, 30, width - 60, height - 60);
+
+  ctx.save();
+  ctx.font = "italic 40px MyCustomFont";
+  ctx.fillStyle = "black";
+
+  ctx.textAlign = "center"; // Center horizontally
+  ctx.textBaseline = "bottom"; // Center vertically
+  //   const f = ctx.measureText("test").alphabeticBaseline;
+  ctx.fillText("1993", width / 2, height - 50);
+  ctx.restore();
+
+  // Use the custom font
+
+  ctx.font = "italic 52px MyCustomFont";
+  ctx.fillStyle = "black";
+
+  ctx.textAlign = "center"; // Center horizontally
+  ctx.textBaseline = "middle"; // Center vertically
+  const x = width / 2;
+  const y = height / 2;
+  ctx.fillText("Ludwig & Amanda!", x, y);
+
+  const text = "Champange!";
+  const radius = 400;
+  const centerX = width / 2;
+  const centerY = height / 2 + radius / 2;
+
+  ctx.font = "90px GreatVibes";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.5)"; // Semi-transparent black
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // Measure width of each character
+  const letters = [...text].map((char) => ({
+    char,
+    width: ctx.measureText(char).width,
+  }));
+
+  const totalWidth = letters.reduce((sum, l) => sum + l.width, 0);
+  const totalArc = totalWidth / radius; // arc length = angle * radius
+
+  let currentAngle = -totalArc / 2;
+
+  for (let i = 0; i < letters.length; i++) {
+    const { char, width } = letters[i] ?? { char: " ", width: 0 };
+    const angle = currentAngle + width / 2 / radius;
+
+    ctx.save();
+
+    // Calculate arc position
+    const x = centerX + radius * Math.sin(angle);
+    const y = centerY - radius * Math.cos(angle);
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    ctx.fillText(char, 0, 0);
+    ctx.restore();
+
+    currentAngle += width / radius; // advance by arc length
+  }
+
+  // Save the canvas as a PNG image
+};

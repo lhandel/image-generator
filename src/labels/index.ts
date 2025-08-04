@@ -1,0 +1,27 @@
+import { LabelLibrary } from "../utils/register-label";
+import custom1 from "./custom1/custom1";
+import moet from "./moet/moet";
+import jameson from "./jameson/jameson";
+import cremant from "./cremant/cremant";
+import test from "./test/test";
+import jagermeister from "./jagermeister/jagermeister";
+import jackDaniels from "./jack-daniels/jack-daniels";
+import veuveClicquot from "./veuve-clicquot/veuve-clicquot";
+import wineDay1 from "./wine-day-1/wine-day-1";
+import fireball from "./fireball/fireball";
+import wineGreeting from "./wine-greeting/wine-greeting";
+import winePicture from "./wine-picture/wine-picture";
+export const labelLibrary = new LabelLibrary();
+
+labelLibrary.register(custom1);
+labelLibrary.register(moet);
+labelLibrary.register(jameson);
+labelLibrary.register(jackDaniels);
+labelLibrary.register(cremant);
+labelLibrary.register(veuveClicquot);
+labelLibrary.register(test);
+labelLibrary.register(jagermeister);
+labelLibrary.register(fireball);
+labelLibrary.register(wineDay1);
+labelLibrary.register(wineGreeting);
+labelLibrary.register(winePicture);
